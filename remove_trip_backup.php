@@ -1,0 +1,31 @@
+<?php
+header('Content-Type: application/json');
+require 'db_connection.php'; 
+
+$data = json_decode(file_get_contents("php://input"), true);
+
+if (!isset($data['backup_ids']) || !is_array($data['backup_ids'])) {
+    echo json_encode(['success' => false, 'message' => 'No IDs provided']);
+    exit;
+}
+
+$ids = $data['backup_ids'];
+$placeholders = implode(',', array_fill(0, count($ids), '?'));
+
+$sql = "DELETE FROM trip_backup WHERE backup_id IN ($placeholders)";
+$stmt = $conn->prepare($sql);
+if (!$stmt) {
+    echo json_encode(['success' => false, 'message' => 'Prepare failed: ' . $conn->error]);
+    exit;
+}
+
+$types = str_repeat('i', count($ids));
+$stmt->bind_param($types, ...$ids);
+
+if ($stmt->execute()) {
+    echo json_encode(['success' => true]);
+} else {
+    echo json_encode(['success' => false, 'message' => $stmt->error]);
+}
+$stmt->close();
+$conn->close();
